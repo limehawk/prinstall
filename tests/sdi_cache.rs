@@ -137,41 +137,6 @@ fn register_pack_preserves_first_cached_on_reregister() {
 }
 
 #[test]
-fn record_pack_used_updates_last_used_and_round_trips() {
-    let dir = fresh_tempdir("record_used");
-    let mut cache = SdiCache::load_from_root(dir.clone()).unwrap();
-    let path = write_pack(&dir, "touched.7z", b"abc");
-    cache.register_pack("touched.7z", &path).unwrap();
-
-    // Force the last_used back in time so the record_pack_used advance
-    // is observable without relying on sub-millisecond resolution.
-    let old = chrono::Utc::now() - chrono::Duration::hours(1);
-    cache.metadata.packs.get_mut("touched.7z").unwrap().last_used = old;
-
-    cache.record_pack_used("touched.7z").unwrap();
-    let fresh_ts = cache.metadata.packs.get("touched.7z").unwrap().last_used;
-    assert!(fresh_ts > old);
-
-    // Round-trip.
-    let reloaded = SdiCache::load_from_root(dir).unwrap();
-    let persisted = reloaded
-        .metadata
-        .packs
-        .get("touched.7z")
-        .unwrap()
-        .last_used;
-    assert_eq!(persisted, fresh_ts);
-}
-
-#[test]
-fn record_pack_used_errors_on_unknown_pack() {
-    let dir = fresh_tempdir("unknown_used");
-    let mut cache = SdiCache::load_from_root(dir).unwrap();
-    let err = cache.record_pack_used("ghost.7z").unwrap_err();
-    assert!(err.contains("ghost.7z"));
-}
-
-#[test]
 fn prune_evicts_lru_pack_past_budget() {
     let dir = fresh_tempdir("prune_lru");
     let mut cache = SdiCache::load_from_root(dir.clone()).unwrap();
@@ -286,8 +251,6 @@ fn rejects_path_traversal_in_pack_name() {
     assert!(cache.pack_path("C:evil.7z").is_err());
     assert!(cache.pack_path("").is_err());
 
-    // record_pack_used and register_pack should also refuse the name.
-    assert!(cache.record_pack_used("../evil.7z").is_err());
     let real = write_pack(&dir, "real.7z", b"ok");
     assert!(cache.register_pack("../boom.7z", &real).is_err());
 }
