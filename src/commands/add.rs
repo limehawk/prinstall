@@ -149,7 +149,7 @@ async fn run_network(args: AddArgs<'_>) -> PrinterOpResult {
 
     // Extract CID from the device ID if present
     if let Some(ref did) = device_id {
-        if let Some(cid) = extract_cid(did) {
+        if let Some(cid) = drivers::resolver::extract_field(did, "CID") {
             report.discovery.ipp_cid = Some(cid);
         }
     }
@@ -171,7 +171,7 @@ async fn run_network(args: AddArgs<'_>) -> PrinterOpResult {
     }
 
     // ── Step 3: resolve the driver ────────────────────────────────────────
-    let local_drivers = drivers::local_store::list_drivers(verbose);
+    let local_drivers = installer::powershell::list_local_drivers(verbose);
     let driver_name = match resolve_driver(&args, &model, &local_drivers, verbose) {
         Ok(name) => name,
         Err(result) => return result,
@@ -432,7 +432,7 @@ async fn run_network(args: AddArgs<'_>) -> PrinterOpResult {
             }
             let candidates = drivers::sdi::resolver::enumerate_candidates(dev_id, &cache);
             if let Some(best) = pick_sdi_candidate(&candidates, args.sdi_fetch) {
-                let cached = best.source == drivers::sources::Source::SdiCached;
+                let cached = best.source == drivers::sdi::resolver::SdiSource::Cached;
 
                 // Phase 1 — extract the driver subdirectory from the pack.
                 // Persistent cache under sdi/extracted/<pack_stem>/ means
@@ -621,17 +621,6 @@ async fn run_network(args: AddArgs<'_>) -> PrinterOpResult {
     ipp_result
 }
 
-/// Extract CID (Compatible ID) from a 1284 device ID string.
-fn extract_cid(device_id: &str) -> Option<String> {
-    for part in device_id.split(';') {
-        let part = part.trim();
-        if let Some(v) = part.strip_prefix("CID:").or_else(|| part.strip_prefix("COMPATIBLEID:")) {
-            return Some(v.trim().to_string());
-        }
-    }
-    None
-}
-
 /// Fill the install phase with port/driver/queue steps.
 fn populate_install_steps(
     report: &mut InstallReport,
@@ -790,13 +779,13 @@ fn annotate_catalog_success(
 /// is true (`--sdi-fetch` flag).
 #[cfg(feature = "sdi")]
 fn pick_sdi_candidate<'a>(
-    candidates: &'a [drivers::sources::SourceCandidate],
+    candidates: &'a [drivers::sdi::resolver::SdiCandidate],
     allow_uncached: bool,
-) -> Option<&'a drivers::sources::SourceCandidate> {
+) -> Option<&'a drivers::sdi::resolver::SdiCandidate> {
     // Prefer cached — effectively free, no network, no prompt.
     if let Some(c) = candidates
         .iter()
-        .find(|c| c.source == drivers::sources::Source::SdiCached)
+        .find(|c| c.source == drivers::sdi::resolver::SdiSource::Cached)
     {
         return Some(c);
     }
@@ -804,7 +793,7 @@ fn pick_sdi_candidate<'a>(
     if allow_uncached {
         candidates
             .iter()
-            .find(|c| c.source == drivers::sources::Source::SdiUncached)
+            .find(|c| c.source == drivers::sdi::resolver::SdiSource::Uncached)
     } else {
         None
     }
@@ -818,11 +807,11 @@ fn pick_sdi_candidate<'a>(
 /// candidate isn't cached or extraction fails.
 #[cfg(feature = "sdi")]
 fn extract_sdi_driver(
-    candidate: &drivers::sources::SourceCandidate,
+    candidate: &drivers::sdi::resolver::SdiCandidate,
     verbose: bool,
 ) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
-    let (pack_path, inf_dir_prefix, inf_filename) = match &candidate.install_hint {
-        drivers::sources::InstallHint::SdiCached {
+    let (pack_path, inf_dir_prefix, inf_filename) = match &candidate.hint {
+        drivers::sdi::resolver::SdiHint::Cached {
             pack_path,
             inf_dir_prefix,
             inf_filename,
@@ -891,7 +880,7 @@ fn extract_sdi_driver(
 /// or install failed.
 #[cfg(feature = "sdi")]
 fn stage_and_install_sdi(
-    candidate: &drivers::sources::SourceCandidate,
+    candidate: &drivers::sdi::resolver::SdiCandidate,
     extracted_inf: &std::path::Path,
     target: &str,
     printer_name: &str,
@@ -936,7 +925,7 @@ fn stage_and_install_sdi(
 #[cfg(feature = "sdi")]
 fn annotate_sdi_success(
     mut result: PrinterOpResult,
-    candidate: &drivers::sources::SourceCandidate,
+    candidate: &drivers::sdi::resolver::SdiCandidate,
 ) -> PrinterOpResult {
     if let Some(mut detail) = result.detail_as::<InstallDetail>() {
         let ver = candidate
@@ -1004,7 +993,7 @@ async fn run_usb_swap_driver(args: AddArgs<'_>) -> PrinterOpResult {
         .unwrap_or_else(|| target.to_string());
 
     // ── Driver resolution ────────────────────────────────────────────────
-    let local_drivers = drivers::local_store::list_drivers(verbose);
+    let local_drivers = installer::powershell::list_local_drivers(verbose);
     let driver_name = match resolve_driver(&args, &model, &local_drivers, verbose) {
         Ok(name) => name,
         Err(result) => return result,
@@ -1084,7 +1073,7 @@ async fn run_usb_stage_and_install(
         .map(|m| m.to_string())
         .unwrap_or_else(|| friendly.clone());
 
-    let local_drivers = drivers::local_store::list_drivers(verbose);
+    let local_drivers = installer::powershell::list_local_drivers(verbose);
     let driver_name = match resolve_driver(&args, &model, &local_drivers, verbose) {
         Ok(name) => name,
         Err(result) => return result,

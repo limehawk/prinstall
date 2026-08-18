@@ -611,10 +611,10 @@
             </p>
           </div>
           <div class="feature">
-            <h3><span class="num">06</span><span class="sfw">Interactive TUI</span><span class="nsfw">The two-panel cockpit</span></h3>
+            <h3><span class="num">06</span><span class="sfw">CLI first</span><span class="nsfw">No wizard, no cockpit</span></h3>
             <p>
-              <code>prinstall</code> (no args) — launches a ratatui two-panel layout: printer list + detail pane.<br>
-              <span class="sfw">Vim keys: <code>j/k</code> move, <code>h/l</code> swap panels, <code>Enter</code> install, <code>s</code> rescan, <code>?</code> help, <code>q</code> quit.</span><span class="nsfw">Vim keys, no mouse, no wizards. <code>j/k</code> to move, <code>Enter</code> to install, <code>q</code> to bail. That's it.</span>
+              <code>prinstall</code> (no args) — prints the command list. Scan, identify, add, remove, list are subcommands.<br>
+              <span class="sfw">Built for RMM shells and elevated PowerShell. <code>--json</code> on every command.</span><span class="nsfw">Script it. Don't click it.</span>
             </p>
           </div>
         </div>
@@ -688,13 +688,6 @@
             <p>Add one:</p>
             <div class="code-wrap">
               <code>.\prinstall.exe add 192.168.1.47</code>
-              <button class="copy-btn" type="button" aria-label="Copy command">Copy</button>
-            </div>
-          </li>
-          <li>
-            <p>Or launch the interactive TUI:</p>
-            <div class="code-wrap">
-              <code>.\prinstall.exe</code>
               <button class="copy-btn" type="button" aria-label="Copy command">Copy</button>
             </div>
           </li>

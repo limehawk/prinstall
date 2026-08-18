@@ -188,23 +188,6 @@ impl SdiCache {
         self.root.join("drivers").join(pack_name)
     }
 
-    /// Update the `last_used` timestamp for a pack. Call this every
-    /// time a pack is read during a SDI resolve. Persists metadata
-    /// immediately — an unclean shutdown shouldn't lose LRU info.
-    ///
-    /// Returns an error if the pack name fails validation or if no
-    /// metadata entry exists for the pack.
-    pub fn record_pack_used(&mut self, pack_name: &str) -> Result<(), String> {
-        validate_pack_name(pack_name)?;
-        let entry = self
-            .metadata
-            .packs
-            .get_mut(pack_name)
-            .ok_or_else(|| format!("Pack '{pack_name}' is not registered in the SDI cache"))?;
-        entry.last_used = chrono::Utc::now();
-        self.save_metadata()
-    }
-
     /// Register a newly-downloaded pack. Computes and stores the SHA256,
     /// the size, and the initial timestamps. If the pack was previously
     /// registered, the `first_cached` timestamp is preserved and

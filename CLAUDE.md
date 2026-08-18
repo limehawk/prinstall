@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Prinstall — a Rust CLI and TUI for Windows that discovers network printers,
+Prinstall — a Rust CLI for Windows that discovers network printers,
 matches them to drivers, and installs or removes them. Built for MSP technicians
 running it locally or through RMM remote shells (SuperOps). Active development
 happens on the `dev` branch; `main` tracks the latest release and accumulates
@@ -10,14 +10,12 @@ website/docs iterations between cuts. See "Branching & release workflow" below.
 
 ## Architecture
 
-**Dual interface, auto-detected:**
-- **TUI mode** (real terminal): ratatui + crossterm, two-panel single-view
-  layout (printer list + detail pane), lazy-style with vim keybindings
-- **CLI mode** (pipe/RMM): clap subcommands with verbose plain text output,
-  `--json` on every command for scripting
+**CLI:** clap subcommands with verbose plain text output,
+`--json` on every command for scripting. No-args prints the command list
+(TUI offline until the rework).
 
 **Layers:**
-1. **Interface** — `cli.rs` (clap), `tui/` (ratatui), `output.rs` (formatters
+1. **Interface** — `cli.rs` (clap), `output.rs` (formatters
    + semantic coloring via crossterm)
 2. **Commands** — `commands/add.rs`, `commands/remove.rs`, `commands/drivers.rs`
    — each an async fn that takes `&dyn PsExecutor` so the logic is unit-testable
@@ -33,7 +31,7 @@ website/docs iterations between cuts. See "Branching & release workflow" below.
 5. **Drivers** — `drivers/matcher.rs` (numeric scoring 0-1000 with three
    components: model-number prefix, token overlap, skim subsequence),
    `drivers/manifest.rs` + `drivers/known_matches.rs` (embedded TOML),
-   `drivers/downloader.rs` (HTTP + ZIP/CAB), `drivers/local_store.rs`
+   `drivers/downloader.rs` (HTTP + ZIP/CAB)
 6. **Installer** — `installer/powershell.rs` (thin wrappers around
    `Add-PrinterPort` / `Add-PrinterDriver` / `Add-Printer` / `Remove-Printer` /
    etc. with `escape_ps_string` for injection safety), `installer/mod.rs`
@@ -78,7 +76,7 @@ website/docs iterations between cuts. See "Branching & release workflow" below.
 ## CLI Commands
 
 ```
-prinstall                                  Launch interactive TUI
+prinstall                                  Print CLI command list
 prinstall scan [SUBNET]                    Multi-method subnet scan + USB enum
 prinstall scan --network-only              Skip USB enumeration
 prinstall scan --usb-only                  Skip network scan
@@ -91,8 +89,8 @@ prinstall list                             List locally installed printers
 prinstall sdi status|refresh|list|prefetch|clean|verify   (default build only; not in --no-default-features)
 ```
 
-Global flags: `--json`, `--verbose`, `--community <str>`, `--force`,
-`--subnet <cidr>`. Per-command flags: `--driver`, `--name`, `--model`, `--usb`,
+Global flags: `--json`, `--verbose`, `--community <str>`, `--force`.
+Per-command flags: `--driver`, `--name`, `--model`, `--usb`,
 `--no-catalog` on `add`; `--no-sdi`, `--sdi-fetch` on `add` (default build only);
 `--keep-driver`, `--keep-port` on `remove`.
 
@@ -126,15 +124,13 @@ src/
 │   ├── local.rs             Get-Printer via PS
 │   ├── subnet.rs            CIDR + auto-detect from NIC
 │   ├── usb.rs               Get-PnpDevice enumeration + queue cross-ref
-│   └── mod.rs               scan_subnet / full_discovery orchestration
+│   └── mod.rs               scan_subnet / full_scan_result orchestration
 ├── drivers/
-│   ├── matcher.rs           Numeric scoring 0-1000 (model-num + overlap + subseq)
+│   ├── matcher.rs           Numeric scoring 0-800 (model-num + token overlap)
 │   ├── manifest.rs          Embedded drivers.toml (17 manufacturers)
 │   ├── known_matches.rs     Embedded known_matches.toml
 │   ├── downloader.rs        HTTP + ZIP/CAB extraction, staging under paths::staging_dir()
-│   ├── local_store.rs       Get-PrinterDriver enumeration
 │   ├── cab.rs               Pure-Rust CAB extraction (replaces expand.exe)
-│   ├── sources.rs           Unified Source enum + SourceCandidate + InstallHint types
 │   ├── sdi/                 SDI Origin integration [sdi feature]
 │   │   ├── index.rs         Clean-room SDW binary index parser
 │   │   ├── pack.rs          7z directory-prefix extraction via sevenz-rust2
@@ -145,11 +141,6 @@ src/
 ├── installer/
 │   ├── powershell.rs        Cmdlet wrappers, escape_ps_string, printer_exists helper
 │   └── mod.rs               Three-step install orchestration
-└── tui/
-    ├── mod.rs               App state, event loop, Message enum
-    ├── layout.rs            Three breakpoints: Wide/Stacked/Narrow
-    ├── keys.rs, theme.rs
-    └── views/               scan, drivers, install, help
 data/
 ├── drivers.toml             Manufacturer registry — HP, Xerox, Kyocera have URLs
 └── known_matches.toml       Curated exact matches (HP + Xerox + Kyocera)
@@ -158,10 +149,7 @@ assets/
 ├── prinstall-icon-glyph.svg Vector source — transparent glyph for small sizes
 ├── prinstall-icon.png       Rasterized 2048×2048 PNG (rendered from the tile)
 ├── prinstall.ico            Compiled 7-resolution ICO (mixed tile + glyph)
-├── prinstall.rc             Windows resource file — embedded via build.rs
-└── icon-previews/           Reference renders at every standard size
-    ├── tile/{16,32,48,64,96,128,256}.png
-    └── glyph/{16,32,48,64,96,128,256}.png
+└── prinstall.rc             Windows resource file — embedded via build.rs
 tests/
 ├── cli_parse.rs             15 tests
 ├── matcher.rs               13 tests
@@ -218,7 +206,7 @@ Two SVG sources: `assets/prinstall-icon.svg` (full tile, 48px+) and
 uses the glyph at small sizes because the tile's printer detail is
 invisible below 32px. Render with `rsvg-convert`, compose ICO with
 `magick`. `build.rs` embeds via `embed_resource` on Windows targets only.
-See `assets/icon-previews/` for reference renders at all standard sizes.
+Render SVG with `rsvg-convert` when changing the icon.
 
 ## Testing infrastructure
 
@@ -231,7 +219,7 @@ See `assets/icon-previews/` for reference renders at all standard sizes.
 - Existing tests against PowerShell-adjacent code (install, remove, drivers) all
   run on Linux because the executor trait abstracts away the actual PS call.
   Real PS tests happen only via manual testing on a Windows VM.
-- **Current baselines:** 247 lib tests (default build) / 206 lib tests (lean
+- **Current baselines:** 237 lib tests (default build) / 194 lib tests (lean
   build). Drop below that on a PR = test regression. Integration test counts
   vary; the lib count is the sanity number.
 - **Validate PS scripts on Linux** before committing any `scripts/` or

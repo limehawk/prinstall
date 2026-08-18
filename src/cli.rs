@@ -7,10 +7,10 @@ use clap::{Parser, Subcommand};
     about = "Discover network printers, match drivers, and install them",
     long_about = "Prinstall discovers network printers via SNMP, finds matching drivers \
                   (from the local driver store or manufacturer downloads), and installs \
-                  them on Windows. Run without arguments to launch the interactive TUI, \
-                  or use subcommands for scripted/RMM usage.",
+                  them on Windows. Run a subcommand for scripted/RMM usage. \
+                  No-args prints the command list.",
     after_help = "EXAMPLES:\n  \
-        prinstall                              Launch interactive TUI\n  \
+        prinstall --help                       Show this help\n  \
         prinstall scan                         Scan local subnet (all methods, incl. mDNS)\n  \
         prinstall scan 192.168.1.0/24          Scan a specific subnet\n  \
         prinstall scan --method mdns           mDNS-only multicast browse (no subnet needed)\n  \
@@ -43,10 +43,6 @@ pub struct Cli {
     /// Force operations that would normally warn (e.g., large subnet scans)
     #[arg(long, global = true)]
     pub force: bool,
-
-    /// Override auto-detected subnet for TUI launch (e.g., 192.168.1.0/24)
-    #[arg(long, global = true)]
-    pub subnet: Option<String>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -378,9 +374,6 @@ pub enum Commands {
     #[cfg(feature = "sdi")]
     #[command(subcommand)]
     Sdi(SdiAction),
-
-    /// Print version information (alias for --version)
-    Version,
 
     /// Install or uninstall prinstall itself (self-bootstrap)
     ///

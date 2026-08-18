@@ -218,27 +218,6 @@ async fn scan_all(
     results
 }
 
-/// Scan network + enumerate local printers, deduplicate.
-pub async fn full_discovery(
-    hosts: Vec<Ipv4Addr>,
-    community: &str,
-    method: &ScanMethod,
-    timeout: Duration,
-    verbose: bool,
-) -> Vec<Printer> {
-    let mut network = scan_subnet(hosts, community, method, timeout, verbose).await;
-
-    let local = local::list_local_printers(verbose);
-    let unique_local = local::deduplicate(local, &network);
-
-    if verbose && !unique_local.is_empty() {
-        eprintln!("[scan] Found {} local/USB printers", unique_local.len());
-    }
-
-    network.extend(unique_local);
-    network
-}
-
 /// Full scan that combines a network subnet sweep with USB PnP enumeration
 /// and returns both sections separately. Callers render them as two
 /// distinct lists so an orphan USB printer (no queue) is obvious.

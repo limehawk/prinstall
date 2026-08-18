@@ -247,7 +247,7 @@ async fn add_from_model(args: &DriverAddArgs<'_>) -> i32 {
     };
 
     // Shortcut: already in the local store. Nothing to download.
-    let local = drivers::local_store::list_drivers(args.verbose);
+    let local = installer::powershell::list_local_drivers(args.verbose);
     if local.iter().any(|d| d == &driver_name) {
         if args.json {
             emit_model_result_json(model, &driver_name, true, args.no_verify, Some("already in local driver store"), None);
@@ -545,7 +545,7 @@ pub async fn remove(args: DriverRemoveArgs<'_>) -> i32 {
     let executor = RealExecutor::new(args.verbose);
 
     // 1. Resolve target to an exact driver name by consulting the local store.
-    let local = drivers::local_store::list_drivers(args.verbose);
+    let local = installer::powershell::list_local_drivers(args.verbose);
     let driver_name = match resolve_remove_target(args.target, &local, args.json) {
         Ok(name) => name,
         Err(exit) => return exit,
@@ -784,7 +784,7 @@ pub struct DriverListArgs {
 
 /// Entry point for `prinstall driver list`.
 pub fn list(args: DriverListArgs) -> i32 {
-    let rows = drivers::local_store::list_drivers_with_dates(args.verbose);
+    let rows = installer::powershell::list_local_drivers_with_dates(args.verbose);
 
     if args.json {
         let payload = serde_json::json!({
@@ -1121,14 +1121,13 @@ mod tests {
         matched: Vec<(&str, MatchConfidence)>,
         universal: Vec<&str>,
     ) -> crate::models::DriverResults {
-        use crate::models::{DriverCategory, DriverMatch, DriverResults, DriverSource};
+        use crate::models::{DriverMatch, DriverResults, DriverSource};
         DriverResults {
             printer_model: "test".to_string(),
             matched: matched
                 .into_iter()
                 .map(|(name, conf)| DriverMatch {
                     name: name.to_string(),
-                    category: DriverCategory::Matched,
                     confidence: conf,
                     source: DriverSource::Manufacturer,
                     score: 0,
@@ -1139,7 +1138,6 @@ mod tests {
                 .into_iter()
                 .map(|name| DriverMatch {
                     name: name.to_string(),
-                    category: DriverCategory::Universal,
                     confidence: MatchConfidence::Universal,
                     source: DriverSource::Manufacturer,
                     score: 0,
