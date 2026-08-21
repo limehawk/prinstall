@@ -11,8 +11,7 @@ website/docs iterations between cuts. See "Branching & release workflow" below.
 ## Architecture
 
 **CLI:** clap subcommands with verbose plain text output,
-`--json` on every command for scripting. No-args prints the command list
-(TUI offline until the rework).
+`--json` on every command for scripting. No-args prints the command list.
 
 **Layers:**
 1. **Interface** — `cli.rs` (clap), `output.rs` (formatters
@@ -86,6 +85,8 @@ prinstall add <IP>                         Install a network printer
 prinstall add <QUEUE-NAME> --usb           Swap driver on an existing USB printer queue
 prinstall remove <IP|QUEUE-NAME>           Remove printer + orphaned driver + port
 prinstall list                             List locally installed printers
+prinstall driver init                      Create drivers\ next to this exe
+prinstall driver add <path|url|model>      Stage a driver (path, URL, or model)
 prinstall sdi status|refresh|list|prefetch|clean|verify   (default build only; not in --no-default-features)
 ```
 
@@ -219,7 +220,7 @@ Render SVG with `rsvg-convert` when changing the icon.
 - Existing tests against PowerShell-adjacent code (install, remove, drivers) all
   run on Linux because the executor trait abstracts away the actual PS call.
   Real PS tests happen only via manual testing on a Windows VM.
-- **Current baselines:** 237 lib tests (default build) / 194 lib tests (lean
+- **Current baselines:** 242 lib tests (default build) / 199 lib tests (lean
   build). Drop below that on a PR = test regression. Integration test counts
   vary; the lib count is the sanity number.
 - **Validate PS scripts on Linux** before committing any `scripts/` or
@@ -359,4 +360,3 @@ notes — that's the changelog. This section tracks only what's still open.
       the [Code Signing wiki page](https://github.com/limehawk/prinstall/wiki/Code-Signing).
       Public GitHub downloads still hit SAC until we ship with a
       publicly-trusted CA.
-- [ ] Interactive TUI rework (lazygit-style panels)

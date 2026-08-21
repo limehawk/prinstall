@@ -378,13 +378,14 @@ iwr https://github.com/limehawk/prinstall/releases/latest/download/prinstall-nos
           <tr><th>Command</th><th>Flags</th><th>Effect</th><th>Admin</th></tr>
         </thead>
         <tbody>
-          <tr><td class="cmd">prinstall</td><td class="flags"></td><td class="effect">Print the CLI command list (TUI offline)</td><td class="req">no</td></tr>
+          <tr><td class="cmd">prinstall</td><td class="flags"></td><td class="effect">Print the CLI command list</td><td class="req">no</td></tr>
           <tr><td class="cmd">prinstall scan [SUBNET]</td><td class="flags">--method (all|snmp|port|mdns), --timeout, --network-only, --usb-only</td><td class="effect">Multi-method subnet probe + USB enum. Auto-detects subnet from NIC. /24+ needs <code>--force</code>.</td><td class="req">no</td></tr>
           <tr><td class="cmd">prinstall id &lt;ip&gt;</td><td class="flags">--community</td><td class="effect">SNMP query one host. Description, serial, status. 2 s timeout.</td><td class="req">no</td></tr>
           <tr><td class="cmd">prinstall add &lt;target&gt;</td><td class="flags">--driver, --name, --model, --usb, --no-sdi, --no-catalog, --sdi-fetch, --no-verify</td><td class="effect">Walks the 6-tier driver pipeline. Network: ID → match → stage → install. USB: queue name target, hot-swap via Set-Printer.</td><td class="req">yes</td></tr>
           <tr><td class="cmd">prinstall remove &lt;target&gt;</td><td class="flags">--keep-driver, --keep-port</td><td class="effect">Queue → driver (if orphaned) → port (if orphaned). Idempotent. Target can be IP or queue name.</td><td class="req">yes</td></tr>
           <tr><td class="cmd">prinstall list</td><td class="flags">--verbose</td><td class="effect">Enumerate every queue Windows knows. Name, driver, port, IP, source.</td><td class="req">no</td></tr>
-          <tr><td class="cmd">prinstall driver add &lt;path|model&gt;</td><td class="flags">--driver, --no-verify</td><td class="effect">Stage from INF file, INF folder, or model string. Auto-picks unambiguous matches.</td><td class="req">yes</td></tr>
+          <tr><td class="cmd">prinstall driver init</td><td class="flags"></td><td class="effect">Create <code>drivers\</code> next to this exe. Drop extracted vendor packs there. Sibling folders are not scanned.</td><td class="req">no</td></tr>
+          <tr><td class="cmd">prinstall driver add &lt;path|url|model&gt;</td><td class="flags">--driver, --no-verify</td><td class="effect">Stage from INF file, INF folder, http(s) URL (zip/cab/7z/exe), or model string. Auto-picks unambiguous matches.</td><td class="req">yes</td></tr>
           <tr><td class="cmd">prinstall driver remove &lt;name|fuzzy&gt;</td><td class="flags">--force</td><td class="effect">Unstage from driver store. Refuses if bound to a queue. <code>--force</code> cascades dependent queues. System drivers protected.</td><td class="req">yes</td></tr>
           <tr><td class="cmd">prinstall driver list</td><td class="flags"></td><td class="effect">Every staged driver — manufacturer, version, date.</td><td class="req">no</td></tr>
           <tr><td class="cmd">prinstall driver show &lt;ip&gt;</td><td class="flags">--model</td><td class="effect">Ranked match candidates for a printer. ★ exact / ● fuzzy / ○ low.</td><td class="req">no</td></tr>
@@ -567,6 +568,9 @@ prinstall driver add C:\Drivers\HP_LaserJet_1320
 <span class="c"># Stage from a single INF file</span>
 prinstall driver add C:\Drivers\brother.inf
 
+<span class="c"># Download a pack URL (zip, cab, 7z, or self-extracting exe)</span>
+prinstall driver add https://example.com/upd.zip
+
 <span class="c"># Stage by model string — auto-resolves curated matches</span>
 prinstall driver add "HP LaserJet 1320"
 prinstall driver add "HP Universal Print Driver PS"
@@ -634,8 +638,10 @@ prinstall setup uninstall
 prinstall setup uninstall --dir C:\Tools\prinstall</pre>
 
       <h2>Examples — install from a local driver bundle (Tier 2)</h2>
-<pre><span class="c"># Layout — drop extracted vendor packs in a drivers\ folder next to the exe</span>
-<span class="c"># (one subfolder per pack, each with the extracted INF + payload + .cat)</span>
+<pre><span class="c"># Create drivers\ next to this exe, then drop extracted vendor packs in it</span>
+prinstall driver init
+
+<span class="c"># Layout — one subfolder per pack, each with INF + payload + .cat</span>
 
 C:\Tools\prinstall\
 ├── prinstall.exe

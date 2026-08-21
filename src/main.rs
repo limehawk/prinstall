@@ -1,5 +1,4 @@
-use clap::Parser;
-use std::io::IsTerminal;
+use clap::{CommandFactory, Parser};
 
 use prinstall::core::executor::RealExecutor;
 use prinstall::{cli, commands, discovery, models, output, privilege};
@@ -15,11 +14,8 @@ async fn main() {
     match cli.command {
         Some(ref cmd) => run_cli(cmd, &cli).await,
         None => {
-            if std::io::stdout().is_terminal() {
-                run_tui(&cli).await;
-            } else {
-                let _ = cli::Cli::parse_from::<[&str; 2], &str>(["prinstall", "--help"]);
-            }
+            let _ = cli::Cli::command().print_help();
+            println!();
         }
     }
 }
@@ -106,6 +102,9 @@ async fn cmd_setup(action: &cli::SetupAction, cli: &cli::Cli) {
 
 async fn cmd_driver(action: &cli::DriverAction, cli: &cli::Cli) {
     match action {
+        cli::DriverAction::Init => {
+            std::process::exit(commands::driver::init(cli.json));
+        }
         cli::DriverAction::Add { target, driver, no_verify } => {
             let exit_code = commands::driver::add(commands::driver::DriverAddArgs {
                 target,
@@ -439,12 +438,3 @@ async fn cmd_drivers(ip: &str, model_override: Option<&str>, cli: &cli::Cli) {
     }
 }
 
-async fn run_tui(_cli: &cli::Cli) {
-    eprintln!("prinstall {} — TUI offline. Use the CLI:", env!("CARGO_PKG_VERSION"));
-    eprintln!("  prinstall scan");
-    eprintln!("  prinstall id <IP>");
-    eprintln!("  prinstall drivers <IP>");
-    eprintln!("  prinstall add <IP>");
-    eprintln!("  prinstall remove <IP>");
-    eprintln!("  prinstall list");
-}
