@@ -1544,18 +1544,6 @@ fn log_no_catalogs_diagnostic(extract_dir: &std::path::Path) {
     }
 }
 
-/// Try to install from a local driver bundle, returning `Some(result)` on
-/// success (caller returns immediately). Returns `None` when no bundle
-/// candidate matched, when the verification gate rejected the best
-/// candidate, or when staging/install failed — in all of those cases the
-/// caller falls through to the next tier.
-///
-/// The tier's status is recorded on `report` whether we succeed or fail, so
-/// the audit trail always shows whether the bundle tier contributed. The
-/// function owns the full success branch (populate_install_steps + render +
-/// return) because matching on intermediate outcomes through the cascade
-/// below is structurally awkward — keeping the success path self-contained
-/// mirrors how the catalog tier handles the same situation.
 /// Scan, verify, and stage the best bundle match. `Err("")` means no match.
 fn stage_best_bundle(
     hwid: &str,
@@ -1592,6 +1580,18 @@ fn stage_best_bundle(
     Ok((best, signer))
 }
 
+/// Try to install from a local driver bundle, returning `Some(result)` on
+/// success (caller returns immediately). Returns `None` when no bundle
+/// candidate matched, when the verification gate rejected the best
+/// candidate, or when staging/install failed — in all of those cases the
+/// caller falls through to the next tier.
+///
+/// The tier's status is recorded on `report` whether we succeed or fail, so
+/// the audit trail always shows whether the bundle tier contributed. The
+/// function owns the full success branch (populate_install_steps + render +
+/// return) because matching on intermediate outcomes through the cascade
+/// below is structurally awkward — keeping the success path self-contained
+/// mirrors how the catalog tier handles the same situation.
 #[allow(clippy::too_many_arguments)]
 fn try_bundle_install(
     device_id: &str,
