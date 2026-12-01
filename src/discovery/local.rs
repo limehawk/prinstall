@@ -133,21 +133,3 @@ pub fn list_local_printers(verbose: bool) -> Vec<Printer> {
     }
     parse_get_printer_output(&result.stdout)
 }
-
-/// Deduplicate local printers against network-discovered printers.
-pub fn deduplicate(local: Vec<Printer>, network: &[Printer]) -> Vec<Printer> {
-    let network_ips: std::collections::HashSet<Ipv4Addr> = network
-        .iter()
-        .filter_map(|p| p.ip)
-        .collect();
-
-    local
-        .into_iter()
-        .filter(|p| {
-            match p.ip {
-                Some(ip) => !network_ips.contains(&ip),
-                None => true,
-            }
-        })
-        .collect()
-}

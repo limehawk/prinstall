@@ -397,7 +397,7 @@ iwr https://github.com/limehawk/prinstall/releases/latest/download/prinstall-nos
           <tr><td class="cmd">prinstall sdi clean</td><td class="flags"></td><td class="effect">LRU-evict past the size budget.</td><td class="req">no</td></tr>
           <tr><td class="cmd">prinstall setup install</td><td class="flags">--dir</td><td class="effect">Self-installs: copies the running exe to <code>C:\ProgramData\prinstall\</code>, adds that dir to Machine PATH, opens UDP 5353 in Windows Firewall.</td><td class="req">yes</td></tr>
           <tr><td class="cmd">prinstall setup uninstall</td><td class="flags">--dir</td><td class="effect">Removes the install dir, PATH entry, and firewall rule. Idempotent.</td><td class="req">yes</td></tr>
-          <tr><td class="cmd">prinstall version</td><td class="flags"></td><td class="effect">Alias for <code>--version</code>.</td><td class="req">no</td></tr>
+          <tr><td class="cmd">prinstall --version</td><td class="flags"></td><td class="effect">Print version.</td><td class="req">no</td></tr>
         </tbody>
       </table>
 

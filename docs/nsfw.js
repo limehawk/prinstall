@@ -43,6 +43,8 @@ window.PRINSTALL_NSFW = [
   "The driver pack vault",
   "Plant it on the box",
   "Idempotent. Run it twice, run it ten times. Nothing breaks.",
+  "No wizard, no cockpit",
+  "Script it. Don't click it.",
   "More ways to destroy printer pain",
   "We're not done. Every feature below is another nail in the coffin of printer-related suffering.",
   "Is this printer dying?",

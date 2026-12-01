@@ -55,9 +55,9 @@ pub struct CatalogUpdate {
 pub async fn search(query: &str) -> Result<Vec<CatalogUpdate>, String> {
     let client = build_client()?;
 
-    let url = format!("{SEARCH_URL}?q={}", url_encode(query));
     let resp = client
-        .get(&url)
+        .get(SEARCH_URL)
+        .query(&[("q", query)])
         .header("Cache-Control", "no-cache")
         .header("Pragma", "no-cache")
         .send()
@@ -93,14 +93,10 @@ pub async fn download_urls(guid: &str) -> Result<Vec<String>, String> {
     // in an `UpdateIDs` form field. This is exactly the shape MSCatalogLTS
     // uses; changing it breaks the response.
     let update_ids = format!(r#"[{{"size":0,"UpdateID":"{guid}","UpdateIDInfo":"{guid}"}}]"#);
-    // Manual form-urlencoding of the single `UpdateIDs` field. We avoid
-    // enabling a reqwest feature flag just for .form() on a single call site.
-    let body = format!("UpdateIDs={}", url_encode(&update_ids));
 
     let resp = client
         .post(DOWNLOAD_URL)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(body)
+        .form(&[("UpdateIDs", update_ids.as_str())])
         .send()
         .await
         .map_err(|e| format!("DownloadDialog request failed: {e}"))?;
@@ -237,27 +233,6 @@ fn extract_download_urls(body: &str) -> Vec<String> {
         }
     }
     urls
-}
-
-/// Minimal application/x-www-form-urlencoded encoder for a single value.
-/// We only ever feed this the `UpdateIDs` JSON blob, which contains
-/// ASCII letters, digits, and a fixed set of punctuation — encode anything
-/// that isn't an unreserved char per RFC 3986. Not a general-purpose
-/// encoder; don't reach for it outside this module.
-fn url_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() * 3);
-    for byte in s.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(byte as char);
-            }
-            _ => {
-                out.push('%');
-                out.push_str(&format!("{byte:02X}"));
-            }
-        }
-    }
-    out
 }
 
 /// Collapse whitespace and trim — catalog HTML is full of &nbsp; and
@@ -433,22 +408,6 @@ mod tests {
         let body = "<html><body>nothing here</body></html>";
         let urls = extract_download_urls(body);
         assert!(urls.is_empty());
-    }
-
-    #[test]
-    fn url_encode_handles_json_blob() {
-        // The real payload shape we pass to DownloadDialog.aspx.
-        let input = r#"[{"size":0,"UpdateID":"abc-123","UpdateIDInfo":"abc-123"}]"#;
-        let out = url_encode(input);
-        // Letters/digits/dashes untouched
-        assert!(out.contains("size"));
-        assert!(out.contains("abc-123"));
-        // Special chars encoded
-        assert!(out.contains("%5B")); // [
-        assert!(out.contains("%7B")); // {
-        assert!(out.contains("%22")); // "
-        assert!(out.contains("%3A")); // :
-        assert!(out.contains("%2C")); // ,
     }
 
     #[test]

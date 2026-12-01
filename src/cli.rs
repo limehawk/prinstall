@@ -377,9 +377,6 @@ pub enum Commands {
     #[command(subcommand)]
     Sdi(SdiAction),
 
-    /// Print version information (alias for --version)
-    Version,
-
     /// Install or uninstall prinstall itself (self-bootstrap)
     ///
     /// `setup install` copies the currently-running prinstall.exe into

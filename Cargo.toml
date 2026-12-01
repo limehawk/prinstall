@@ -1,6 +1,6 @@
 [package]
 name = "prinstall"
-version = "0.4.25"
+version = "0.4.26"
 edition = "2024"
 description = "Discover network printers, match drivers, and install them on Windows"
 license = "MIT"
@@ -13,22 +13,25 @@ sdi = ["dep:sevenz-rust2", "dep:lzma-rs", "dep:sha2", "dep:indicatif"]
 [dependencies]
 crossterm = "0.29"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "sync", "fs", "io-util"] }
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "charset"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "charset", "form", "query"] }
 csnmp = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1.0"
 clap = { version = "4", features = ["derive"] }
 chrono = { version = "0.4", features = ["serde"] }
-zip = "8"
+zip = "9"
 cab = "0.6"
-sevenz-rust2 = { version = "0.21", default-features = false, features = ["compress"], optional = true }
+sevenz-rust2 = { version = "0.27", default-features = false, optional = true }
 lzma-rs = { version = "0.3", optional = true }
 sha2 = { version = "0.11", optional = true }
 indicatif = { version = "0.18", optional = true }
-scraper = "0.27"
+scraper = "0.29"
 regex = "1"
-mdns-sd = "0.20"
+mdns-sd = "0.22"
+
+[dev-dependencies]
+sevenz-rust2 = { version = "0.27", default-features = false, features = ["compress"] }
 
 [build-dependencies]
 embed-manifest = "1"

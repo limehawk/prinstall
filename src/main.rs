@@ -81,9 +81,6 @@ async fn run_cli(cmd: &cli::Commands, cli: &cli::Cli) {
         }
         cli::Commands::List => cmd_list(cli).await,
         cli::Commands::Driver { action } => cmd_driver(action, cli).await,
-        cli::Commands::Version => {
-            println!("prinstall {}", env!("CARGO_PKG_VERSION"));
-        }
         cli::Commands::Setup { action } => cmd_setup(action, cli).await,
         #[cfg(feature = "sdi")]
         cli::Commands::Sdi(action) => cmd_sdi(action, cli).await,

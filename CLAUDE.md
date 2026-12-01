@@ -30,7 +30,7 @@ website/docs iterations between cuts. See "Branching & release workflow" below.
 5. **Drivers** — `drivers/matcher.rs` (numeric scoring 0-1000 with three
    components: model-number prefix, token overlap, skim subsequence),
    `drivers/manifest.rs` + `drivers/known_matches.rs` (embedded TOML),
-   `drivers/downloader.rs` (HTTP + ZIP/CAB), `drivers/local_store.rs`
+   `drivers/downloader.rs` (HTTP + ZIP/CAB)
 6. **Installer** — `installer/powershell.rs` (thin wrappers around
    `Add-PrinterPort` / `Add-PrinterDriver` / `Add-Printer` / `Remove-Printer` /
    etc. with `escape_ps_string` for injection safety), `installer/mod.rs`
@@ -125,15 +125,13 @@ src/
 │   ├── local.rs             Get-Printer via PS
 │   ├── subnet.rs            CIDR + auto-detect from NIC
 │   ├── usb.rs               Get-PnpDevice enumeration + queue cross-ref
-│   └── mod.rs               scan_subnet / full_discovery orchestration
+│   └── mod.rs               scan_subnet / full_scan_result orchestration
 ├── drivers/
-│   ├── matcher.rs           Numeric scoring 0-1000 (model-num + overlap + subseq)
+│   ├── matcher.rs           Numeric scoring 0-800 (model-num + token overlap)
 │   ├── manifest.rs          Embedded drivers.toml (17 manufacturers)
 │   ├── known_matches.rs     Embedded known_matches.toml
 │   ├── downloader.rs        HTTP + ZIP/CAB extraction, staging under paths::staging_dir()
-│   ├── local_store.rs       Get-PrinterDriver enumeration
 │   ├── cab.rs               Pure-Rust CAB extraction (replaces expand.exe)
-│   ├── sources.rs           Unified Source enum + SourceCandidate + InstallHint types
 │   ├── sdi/                 SDI Origin integration [sdi feature]
 │   │   ├── index.rs         Clean-room SDW binary index parser
 │   │   ├── pack.rs          7z directory-prefix extraction via sevenz-rust2
@@ -152,10 +150,7 @@ assets/
 ├── prinstall-icon-glyph.svg Vector source — transparent glyph for small sizes
 ├── prinstall-icon.png       Rasterized 2048×2048 PNG (rendered from the tile)
 ├── prinstall.ico            Compiled 7-resolution ICO (mixed tile + glyph)
-├── prinstall.rc             Windows resource file — embedded via build.rs
-└── icon-previews/           Reference renders at every standard size
-    ├── tile/{16,32,48,64,96,128,256}.png
-    └── glyph/{16,32,48,64,96,128,256}.png
+└── prinstall.rc             Windows resource file — embedded via build.rs
 tests/
 ├── cli_parse.rs             15 tests
 ├── matcher.rs               13 tests
@@ -212,7 +207,7 @@ Two SVG sources: `assets/prinstall-icon.svg` (full tile, 48px+) and
 uses the glyph at small sizes because the tile's printer detail is
 invisible below 32px. Render with `rsvg-convert`, compose ICO with
 `magick`. `build.rs` embeds via `embed_resource` on Windows targets only.
-See `assets/icon-previews/` for reference renders at all standard sizes.
+Render SVG with `rsvg-convert` when changing the icon.
 
 ## Testing infrastructure
 
@@ -225,7 +220,7 @@ See `assets/icon-previews/` for reference renders at all standard sizes.
 - Existing tests against PowerShell-adjacent code (install, remove, drivers) all
   run on Linux because the executor trait abstracts away the actual PS call.
   Real PS tests happen only via manual testing on a Windows VM.
-- **Current baselines:** 251 lib tests (default build) / 208 lib tests (lean
+- **Current baselines:** 238 lib tests (default build) / 195 lib tests (lean
   build). Drop below that on a PR = test regression. Integration test counts
   vary; the lib count is the sanity number.
 - **Validate PS scripts on Linux** before committing any `scripts/` or
