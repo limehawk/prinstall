@@ -220,7 +220,7 @@ Render SVG with `rsvg-convert` when changing the icon.
 - Existing tests against PowerShell-adjacent code (install, remove, drivers) all
   run on Linux because the executor trait abstracts away the actual PS call.
   Real PS tests happen only via manual testing on a Windows VM.
-- **Current baselines:** 242 lib tests (default build) / 199 lib tests (lean
+- **Current baselines:** 238 lib tests (default build) / 195 lib tests (lean
   build). Drop below that on a PR = test regression. Integration test counts
   vary; the lib count is the sanity number.
 - **Validate PS scripts on Linux** before committing any `scripts/` or

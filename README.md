@@ -73,6 +73,7 @@ cargo install --git https://github.com/limehawk/prinstall --no-default-features 
 ## Quick start
 
 ```powershell
+prinstall --help                      # command list
 prinstall scan                        # scan your subnet for printers
 prinstall id 192.168.1.50             # identify one via SNMP + IPP
 prinstall add 192.168.1.50            # install it

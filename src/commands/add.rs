@@ -1544,6 +1544,42 @@ fn log_no_catalogs_diagnostic(extract_dir: &std::path::Path) {
     }
 }
 
+/// Scan, verify, and stage the best bundle match. `Err("")` means no match.
+fn stage_best_bundle(
+    hwid: &str,
+    no_verify: bool,
+    verbose: bool,
+) -> Result<(drivers::bundle::BundleCandidate, Option<String>), String> {
+    let mut candidates = drivers::bundle::scan_candidates(hwid, verbose);
+    if candidates.is_empty() {
+        return Err(String::new());
+    }
+    let best = candidates.swap_remove(0);
+    let (gate_ok, signer) = if no_verify {
+        if verbose {
+            eprintln!("[bundle] --no-verify passed, skipping Authenticode check");
+        }
+        (true, None)
+    } else {
+        bundle_pack_verify(&best.pack_dir, verbose)
+    };
+    if !gate_ok {
+        return Err("verification failed".into());
+    }
+    let inf_str = best.inf_path.to_string_lossy().to_string();
+    let stage = installer::powershell::stage_driver_inf(&inf_str, verbose);
+    if !stage.success {
+        if verbose {
+            eprintln!(
+                "[bundle] stage_driver_inf failed for {inf_str}: {}",
+                stage.error_summary()
+            );
+        }
+        return Err(format!("staging failed: {}", stage.error_summary()));
+    }
+    Ok((best, signer))
+}
+
 /// Try to install from a local driver bundle, returning `Some(result)` on
 /// success (caller returns immediately). Returns `None` when no bundle
 /// candidate matched, when the verification gate rejected the best
@@ -1567,48 +1603,15 @@ fn try_bundle_install(
     report: &mut InstallReport,
     start: Instant,
 ) -> Option<PrinterOpResult> {
-    let candidates = drivers::bundle::scan_candidates(device_id, verbose);
-    let best = candidates.first()?;
-
-    // Verification gate (unless --no-verify). On lean no-SDI builds the
-    // gate is a stub that always returns "verified" so we skip the work.
-    let (gate_ok, signer) = if no_verify {
-        if verbose {
-            eprintln!("[bundle] --no-verify passed, skipping Authenticode check");
+    let (best, signer) = match stage_best_bundle(device_id, no_verify, verbose) {
+        Ok(v) => v,
+        Err(e) if e.is_empty() => return None,
+        Err(e) => {
+            report.resolution.add_tier("Local bundle", TierStatus::Failed, &e);
+            return None;
         }
-        (true, None)
-    } else {
-        bundle_pack_verify(&best.pack_dir, verbose)
     };
 
-    if !gate_ok {
-        report.resolution.add_tier(
-            "Local bundle",
-            TierStatus::Failed,
-            "verification failed",
-        );
-        return None;
-    }
-
-    // Stage the INF.
-    let inf_str = best.inf_path.to_string_lossy().to_string();
-    let stage_result = installer::powershell::stage_driver_inf(&inf_str, verbose);
-    if !stage_result.success {
-        if verbose {
-            eprintln!(
-                "[bundle] stage_driver_inf failed for {inf_str}: {}",
-                stage_result.error_summary()
-            );
-        }
-        report.resolution.add_tier(
-            "Local bundle",
-            TierStatus::Failed,
-            &format!("staging failed: {}", stage_result.error_summary()),
-        );
-        return None;
-    }
-
-    // Three-step install against the bundled driver's display name.
     let install =
         installer::install_printer(target, &best.display_name, printer_name, model, verbose);
     if !install.success {
@@ -1681,36 +1684,10 @@ fn try_bundle_swap_usb(
     no_verify: bool,
     verbose: bool,
 ) -> Option<PrinterOpResult> {
-    let candidates = drivers::bundle::scan_candidates(hardware_id, verbose);
-    let best = candidates.first()?;
-
-    let (gate_ok, _signer) = if no_verify {
-        if verbose {
-            eprintln!("[bundle] --no-verify passed, skipping Authenticode check");
-        }
-        (true, None)
-    } else {
-        bundle_pack_verify(&best.pack_dir, verbose)
-    };
-    if !gate_ok {
-        return None;
-    }
-
-    let inf_str = best.inf_path.to_string_lossy().to_string();
-    let stage = installer::powershell::stage_driver_inf(&inf_str, verbose);
-    if !stage.success {
-        if verbose {
-            eprintln!(
-                "[bundle] USB swap: stage_driver_inf failed for {inf_str}: {}",
-                stage.error_summary()
-            );
-        }
-        return None;
-    }
-
+    let (best, _signer) = stage_best_bundle(hardware_id, no_verify, verbose).ok()?;
     let result = installer::update_printer_driver(target, &best.display_name, model, verbose);
     if result.success {
-        Some(annotate_bundle_swap_success(result, best, no_verify))
+        Some(annotate_bundle_swap_success(result, &best, no_verify))
     } else {
         None
     }
@@ -1748,42 +1725,7 @@ async fn try_bundle_install_usb(
     no_verify: bool,
     verbose: bool,
 ) -> Option<PrinterOpResult> {
-    let candidates = drivers::bundle::scan_candidates(hardware_id, verbose);
-    let best = candidates.first()?;
-
-    let (gate_ok, signer) = if no_verify {
-        if verbose {
-            eprintln!("[bundle] --no-verify passed, skipping Authenticode check");
-        }
-        (true, None)
-    } else {
-        bundle_pack_verify(&best.pack_dir, verbose)
-    };
-    if !gate_ok {
-        if verbose {
-            eprintln!(
-                "[bundle] USB: verification failed for pack {}, falling through",
-                best.pack_dir.display()
-            );
-        }
-        return None;
-    }
-
-    // Stage via pnputil on the INF's parent directory so related files
-    // (.cat, .sys, .ppd) come along. pnputil accepts either a specific
-    // INF path or a directory — we use the INF path directly to mirror
-    // the network-tier behavior.
-    let inf_str = best.inf_path.to_string_lossy().to_string();
-    let stage = installer::powershell::stage_driver_inf(&inf_str, verbose);
-    if !stage.success {
-        if verbose {
-            eprintln!(
-                "[bundle] USB: stage_driver_inf failed for {inf_str}: {}",
-                stage.error_summary()
-            );
-        }
-        return None;
-    }
+    let (best, signer) = stage_best_bundle(hardware_id, no_verify, verbose).ok()?;
 
     // PnP rescan to let Windows bind the device to the now-staged driver.
     let executor = RealExecutor::new(verbose);

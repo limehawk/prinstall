@@ -437,4 +437,3 @@ async fn cmd_drivers(ip: &str, model_override: Option<&str>, cli: &cli::Cli) {
         println!("{}", output::format_driver_results(&results));
     }
 }
-
