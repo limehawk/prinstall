@@ -40,7 +40,6 @@ fork, branch, PR. Details below.
 - `src/drivers/` — matching, manifests, download, bundle, SDI
 - `src/installer/` — PowerShell wrappers + install orchestration
 - `src/core/executor.rs` — `PsExecutor` trait (real + mock). **Every PowerShell call goes through this.** That's what lets the test suite run on Linux without a Windows VM.
-
 - `tests/` — integration tests
 - `data/` — embedded TOML (drivers, known matches)
 

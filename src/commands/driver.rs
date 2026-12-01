@@ -44,6 +44,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::commands::remove::is_system_driver;
 use crate::core::executor::{PsExecutor, RealExecutor};
 use crate::installer::powershell::escape_ps_string;
 use crate::models::MatchConfidence;
@@ -555,23 +556,6 @@ pub struct DriverRemoveArgs<'a> {
     pub json: bool,
 }
 
-/// Windows system drivers are never removable — short-circuit so we don't
-/// produce a confusing "still in use" error for the expected case.
-/// Mirror of `commands::remove::is_system_driver` (kept in sync with that
-/// list — see `src/commands/remove.rs::SYSTEM_DRIVERS`).
-const SYSTEM_DRIVER_PREFIXES: &[&str] = &[
-    "Microsoft IPP Class Driver",
-    "Microsoft XPS Document Writer",
-    "Microsoft Print To PDF",
-    "Microsoft enhanced Point and Print compatibility driver",
-    "Remote Desktop Easy Print",
-    "Generic / Text Only",
-];
-
-fn is_system_driver_name(name: &str) -> bool {
-    SYSTEM_DRIVER_PREFIXES.iter().any(|s| name == *s)
-}
-
 /// Entry point for `prinstall driver remove <target>`.
 pub async fn remove(args: DriverRemoveArgs<'_>) -> i32 {
     let executor = RealExecutor::new(args.verbose);
@@ -584,7 +568,7 @@ pub async fn remove(args: DriverRemoveArgs<'_>) -> i32 {
     };
 
     // 2. System driver short-circuit.
-    if is_system_driver_name(&driver_name) {
+    if is_system_driver(&driver_name) {
         emit_error(
             args.json,
             &format!(
@@ -738,9 +722,12 @@ fn resolve_remove_target(
     if scored.is_empty() {
         if json {
             println!(
-                r#"{{"success":false,"error":"no staged driver matches '{}'","target":"{}"}}"#,
-                escape_json(target),
-                escape_json(target)
+                "{}",
+                serde_json::json!({
+                    "success": false,
+                    "error": format!("no staged driver matches '{target}'"),
+                    "target": target,
+                })
             );
         } else {
             eprintln!("Error: no staged driver matches '{target}'.");
@@ -935,7 +922,7 @@ fn emit_candidates_json(model: &str, results: &crate::models::DriverResults) {
 
 fn emit_error(json: bool, message: &str) {
     if json {
-        println!(r#"{{"success":false,"error":"{}"}}"#, escape_json(message));
+        println!("{}", serde_json::json!({"success": false, "error": message}));
     } else {
         eprintln!("Error: {message}");
     }
@@ -943,10 +930,13 @@ fn emit_error(json: bool, message: &str) {
 
 fn emit_path_result_json(path: &str, success: bool, stdout: &str, error: &str) {
     println!(
-        r#"{{"success":{success},"path":"{}","stdout":"{}","error":"{}"}}"#,
-        escape_json(path),
-        escape_json(stdout),
-        escape_json(error),
+        "{}",
+        serde_json::json!({
+            "success": success,
+            "path": path,
+            "stdout": stdout,
+            "error": error,
+        })
     );
 }
 
@@ -967,24 +957,6 @@ fn emit_model_result_json(
         "note": note,
     });
     println!("{payload}");
-}
-
-fn escape_json(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", c as u32));
-            }
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 // Keep the unused-import warning quiet in the lean build where
@@ -1062,32 +1034,7 @@ mod tests {
         assert_eq!(exit, 1);
     }
 
-    #[test]
-    fn escape_json_handles_windows_paths() {
-        let s = escape_json(r#"C:\Drivers\HP"LaserJet""#);
-        assert_eq!(s, r#"C:\\Drivers\\HP\"LaserJet\""#);
-    }
-
-    #[test]
-    fn escape_json_handles_newlines() {
-        assert_eq!(escape_json("line1\nline2"), "line1\\nline2");
-    }
-
     // ── Remove-flow tests ─────────────────────────────────────────────────
-
-    #[test]
-    fn is_system_driver_name_catches_ipp_class() {
-        assert!(is_system_driver_name("Microsoft IPP Class Driver"));
-        assert!(is_system_driver_name("Microsoft XPS Document Writer"));
-        assert!(is_system_driver_name("Microsoft Print To PDF"));
-    }
-
-    #[test]
-    fn is_system_driver_name_rejects_vendor_drivers() {
-        assert!(!is_system_driver_name("HP Universal Print Driver PCL6"));
-        assert!(!is_system_driver_name("Brother MFC-L2750DW"));
-        assert!(!is_system_driver_name(""));
-    }
 
     #[test]
     fn resolve_remove_target_exact_match_wins() {
