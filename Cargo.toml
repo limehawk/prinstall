@@ -20,7 +20,7 @@ serde_json = "1"
 toml = "1.0"
 clap = { version = "4", features = ["derive"] }
 chrono = { version = "0.4", features = ["serde"] }
-zip = "8"
+zip = "9"
 cab = "0.6"
 sevenz-rust2 = { version = "0.27", default-features = false, optional = true }
 lzma-rs = { version = "0.3", optional = true }
